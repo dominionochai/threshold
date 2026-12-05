@@ -18,7 +18,7 @@ try {
 const flag = (name: string) => process.argv[process.argv.indexOf(`--${name}`) + 1];
 const only = process.argv.includes("--only") ? flag("only") : undefined;
 const voice = process.argv.includes("--voice") ? (flag("voice") ?? DEFAULT_VOICE) : DEFAULT_VOICE;
-const key = process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? process.env.GEMINI_API_KEY;
+const key = process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? process.env.GEMINI_API_KEY; // guard:allow-env-credential — offline dev script run by the developer, not app code
 if (!key) throw new Error("Set GOOGLE_GENERATIVE_AI_API_KEY in .env, then run this again.");
 
 mkdirSync("public/demo-voice", { recursive: true });

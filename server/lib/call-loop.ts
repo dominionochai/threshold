@@ -10,7 +10,7 @@ import type { Approval, CallOutcome, CaseRecord, CaseStep, Need, TranscriptLine,
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "../db/index.js";
 import { isScripted } from "./call-mode.js";
-import { appendEvent } from "./case.js";
+import { appendEvent, caseOwner } from "./case.js";
 import { getTelephony } from "./telephony/index.js";
 
 export function findResource(id: string): Resource {
@@ -44,6 +44,7 @@ export async function draftApproval(record: CaseRecord, stepId: string, resource
     script: draftCall(record, step.need),
     status: "pending",
     createdAt: Date.now(),
+    ...caseOwner(),
   };
   await getDb().insert(schema.approvals).values(approval);
   await appendEvent(record.id, EVENT.CALLER_DRAFTED, `Caller drafted a call to ${resource.name}. It's waiting for your yes. Nothing has been sent.`);
@@ -75,6 +76,7 @@ export async function startCall(record: CaseRecord, approval: Approval, resource
     status: "ringing",
     transcript: [] as { who: "agent" | "shelter"; text: string }[],
     startedAt: Date.now(),
+    ...caseOwner(),
   };
   await getDb().insert(schema.calls).values(call);
 

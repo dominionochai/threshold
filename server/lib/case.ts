@@ -1,3 +1,4 @@
+import { getRequestOrgId, getRequestUserEmail } from "@agent-native/core/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { turnSchema } from "../../shared/engine/conversation.js";
@@ -15,9 +16,20 @@ const turns = z.array(turnSchema);
 const approvalStatus = z.enum(APPROVAL_STATUSES);
 const outcome = z.enum(["confirmed", "declined"]);
 
+/** The signed-in user, stamped onto every row this app writes. Empty in runs with no session (tests, telephony webhooks). */
+export function caseOwner() {
+  return { ownerEmail: getRequestUserEmail() ?? "", orgId: getRequestOrgId() ?? null };
+}
+
 export async function loadCase(): Promise<CaseRecord | null> {
   const db = getDb();
-  const [household] = await db.select().from(schema.households).orderBy(desc(schema.households.createdAt)).limit(1);
+  const ownerEmail = getRequestUserEmail();
+  const [household] = await db
+    .select()
+    .from(schema.households)
+    .where(ownerEmail ? eq(schema.households.ownerEmail, ownerEmail) : undefined)
+    .orderBy(desc(schema.households.createdAt))
+    .limit(1);
   if (!household) return null;
 
   const [needs, steps, events, requirements, approvals, [ringing]] = await Promise.all([
@@ -62,20 +74,30 @@ export async function loadCase(): Promise<CaseRecord | null> {
 }
 
 export async function currentHouseholdId(): Promise<string> {
-  const [row] = await getDb().select({ id: schema.households.id }).from(schema.households).orderBy(desc(schema.households.createdAt)).limit(1);
+  const ownerEmail = getRequestUserEmail();
+  const [row] = await getDb()
+    .select({ id: schema.households.id })
+    .from(schema.households)
+    .where(ownerEmail ? eq(schema.households.ownerEmail, ownerEmail) : undefined)
+    .orderBy(desc(schema.households.createdAt))
+    .limit(1);
   if (!row) throw new Error("No case is open. Create one first.");
   return row.id;
 }
 
 export async function appendEvent(householdId: string, type: string, description: string) {
-  const event = { id: `ev-${crypto.randomUUID()}`, householdId, timestamp: Date.now(), type, description };
+  const event = { id: `ev-${crypto.randomUUID()}`, householdId, timestamp: Date.now(), type, description, ...caseOwner() };
   await getDb().insert(schema.events).values(event);
   return { id: event.id, timestamp: event.timestamp, type, description };
 }
 
 /** The call plus what it concerns, or an error if it is not an open call on this case. */
 export async function loadOpenCall(callId: string) {
-  const [call] = await getDb().select().from(schema.calls).where(and(eq(schema.calls.id, callId), inArray(schema.calls.status, OPEN_CALL)));
+  const ownerEmail = getRequestUserEmail();
+  const [call] = await getDb()
+    .select()
+    .from(schema.calls)
+    .where(and(eq(schema.calls.id, callId), inArray(schema.calls.status, OPEN_CALL), ownerEmail ? eq(schema.calls.ownerEmail, ownerEmail) : undefined));
   const resource = resources.find((r) => r.id === call?.resourceId);
   const household = await loadCase();
   if (!call || !resource || household?.id !== call.householdId) throw new Error(`No open call: ${callId}`);

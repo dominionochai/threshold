@@ -16,10 +16,10 @@ export interface Telephony {
 
 export function telephonyConfig(): { config: TwilioConfig; publicUrl: string } | null {
   if (isScripted()) return null;
-  const accountSid = process.env.TWILIO_ACCOUNT_SID;
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const fromNumber = process.env.TWILIO_PHONE_NUMBER;
-  const publicUrl = (process.env.THRESHOLD_PUBLIC_URL ?? process.env.BETTER_AUTH_URL ?? "").replace(/\/+$/, "");
+  const accountSid = process.env.TWILIO_ACCOUNT_SID; // guard:allow-env-credential — the service's own Twilio account, deploy-level; webhooks have no user session to resolve per-user credentials
+  const authToken = process.env.TWILIO_AUTH_TOKEN; // guard:allow-env-credential — deploy-level, see above
+  const fromNumber = process.env.TWILIO_PHONE_NUMBER; // guard:allow-env-credential — deploy-level, see above
+  const publicUrl = (process.env.THRESHOLD_PUBLIC_URL ?? process.env.BETTER_AUTH_URL ?? "").replace(/\/+$/, ""); // guard:allow-env-credential — deploy URL, not a user credential
   if (!accountSid || !authToken || !fromNumber || !publicUrl) return null;
   return { config: { accountSid, authToken, fromNumber }, publicUrl };
 }

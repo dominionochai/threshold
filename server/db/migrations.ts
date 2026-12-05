@@ -50,4 +50,31 @@ export const migrations: MigrationEntry[] = [
     name: "threshold-call-provider-id",
     sql: `ALTER TABLE calls ADD COLUMN IF NOT EXISTS provider_call_id TEXT;`,
   },
+  {
+    version: 6,
+    name: "threshold-owner-scoping",
+    sql: `
+      ALTER TABLE households ADD COLUMN IF NOT EXISTS owner_email TEXT NOT NULL DEFAULT 'local@localhost';
+      ALTER TABLE households ADD COLUMN IF NOT EXISTS org_id TEXT;
+      ALTER TABLE households ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'private';
+      ALTER TABLE needs ADD COLUMN IF NOT EXISTS owner_email TEXT NOT NULL DEFAULT 'local@localhost';
+      ALTER TABLE needs ADD COLUMN IF NOT EXISTS org_id TEXT;
+      ALTER TABLE needs ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'private';
+      ALTER TABLE steps ADD COLUMN IF NOT EXISTS owner_email TEXT NOT NULL DEFAULT 'local@localhost';
+      ALTER TABLE steps ADD COLUMN IF NOT EXISTS org_id TEXT;
+      ALTER TABLE steps ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'private';
+      ALTER TABLE events ADD COLUMN IF NOT EXISTS owner_email TEXT NOT NULL DEFAULT 'local@localhost';
+      ALTER TABLE events ADD COLUMN IF NOT EXISTS org_id TEXT;
+      ALTER TABLE events ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'private';
+      ALTER TABLE claim_requirements ADD COLUMN IF NOT EXISTS owner_email TEXT NOT NULL DEFAULT 'local@localhost';
+      ALTER TABLE claim_requirements ADD COLUMN IF NOT EXISTS org_id TEXT;
+      ALTER TABLE claim_requirements ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'private';
+      ALTER TABLE calls ADD COLUMN IF NOT EXISTS owner_email TEXT NOT NULL DEFAULT 'local@localhost';
+      ALTER TABLE calls ADD COLUMN IF NOT EXISTS org_id TEXT;
+      ALTER TABLE calls ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'private';
+      ALTER TABLE approvals ADD COLUMN IF NOT EXISTS owner_email TEXT NOT NULL DEFAULT 'local@localhost';
+      ALTER TABLE approvals ADD COLUMN IF NOT EXISTS org_id TEXT;
+      ALTER TABLE approvals ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'private';
+    `,
+  },
 ];
