@@ -10,7 +10,8 @@ import type { Approval, CallOutcome, CaseRecord, CaseStep, Need, TranscriptLine,
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "../db/index.js";
 import { isScripted } from "./call-mode.js";
-import { appendEvent } from "./case.js";
+import { appendEvent, caseOwner } from "./case.js";
+import { getTelephony } from "./telephony/index.js";
 
 export function findResource(id: string): Resource {
   const resource = resources.find((r) => r.id === id);
@@ -43,6 +44,7 @@ export async function draftApproval(record: CaseRecord, stepId: string, resource
     script: draftCall(record, step.need),
     status: "pending",
     createdAt: Date.now(),
+    ...caseOwner(),
   };
   await getDb().insert(schema.approvals).values(approval);
   await appendEvent(record.id, EVENT.CALLER_DRAFTED, `Caller drafted a call to ${resource.name}. It's waiting for your yes. Nothing has been sent.`);
@@ -65,16 +67,36 @@ export async function afterDecline(record: CaseRecord, stepId: string, need: Nee
 /** Ring the staff line for an approved call. The call stays open until the staff line finishes it. */
 export async function startCall(record: CaseRecord, approval: Approval, resource: Resource) {
   if (record.activeCall) throw new Error("A call is already open.");
-  await getDb().insert(schema.calls).values({
+  const call = {
     id: `call-${crypto.randomUUID()}`,
     householdId: record.id,
     stepId: approval.stepId,
     resourceId: resource.id,
     approvalId: approval.id,
     status: "ringing",
-    transcript: [],
+    transcript: [] as { who: "agent" | "shelter"; text: string }[],
     startedAt: Date.now(),
-  });
+    ...caseOwner(),
+  };
+  await getDb().insert(schema.calls).values(call);
+
+  const telephony = getTelephony();
+  if (telephony && resource.phone) {
+    try {
+      const providerCallId = await telephony.dial({ to: resource.phone, script: approval.script, callId: call.id });
+      await getDb().update(schema.calls).set({ providerCallId }).where(eq(schema.calls.id, call.id));
+      await appendEvent(record.id, "CALL_PLACED", `Caller is calling ${resource.name} at their verified number now. The transcript is built from the line itself.`);
+      return;
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      const outcome = { result: "unclear", summary: `The call could not be placed: ${reason}`, instructions: [], spokeWith: null } as const;
+      await getDb().update(schema.calls).set({ status: "completed", outcome }).where(eq(schema.calls.id, call.id));
+      await getDb().update(schema.steps).set({ status: "waiting" }).where(and(eq(schema.steps.id, approval.stepId), eq(schema.steps.householdId, record.id)));
+      await appendEvent(record.id, "CALL_UNCLEAR", `The call to ${resource.name} could not be placed. ${reason}`);
+      throw new Error(`The call to ${resource.name} could not be placed. ${reason}`);
+    }
+  }
+
   await appendEvent(record.id, "CALL_PLACED", `Caller is calling ${resource.name} now.`);
 }
 

@@ -5,7 +5,9 @@ import { simulateCall } from "../shared/engine/call.js";
 import { callEvent, EVENT } from "../shared/engine/events.js";
 import { getDb, schema } from "../server/db/index.js";
 import { appendEvent, loadCase } from "../server/lib/case.js";
+import { sanitizeScript } from "../server/lib/call-sanitize.js";
 import { afterDecline, findResource, startCall } from "../server/lib/call-loop.js";
+import { isScripted } from "../server/lib/call-mode.js";
 
 const setStep = (stepId: string, householdId: string, status: string, resourceId?: string) =>
   getDb()
@@ -39,7 +41,8 @@ export default defineAction({
       return { outcome: null };
     }
 
-    const finalScript = (script ?? approval.script).map((l) => l.trim()).filter(Boolean);
+    if (demoOutcome && !isScripted()) throw new Error("Rehearsed outcomes only exist in the scripted demo. A live call is placed for real and its outcome is what the facility actually said.");
+    const finalScript = sanitizeScript(script ?? approval.script);
     if (finalScript.length === 0) throw new Error("The call needs at least one line to say.");
 
     await db.update(schema.approvals).set({ status: "approved", script: finalScript, decidedAt }).where(where);

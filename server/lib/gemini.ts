@@ -6,12 +6,12 @@ import { DEFAULT_VOICE, synthesizeWith } from "./tts.js";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const KEY_NAME = "GOOGLE_GENERATIVE_AI_API_KEY";
-const TEXT_MODEL = process.env.THRESHOLD_CALL_MODEL ?? "gemini-flash-latest";
+const TEXT_MODEL = process.env.THRESHOLD_CALL_MODEL ?? "gemini-flash-latest"; // guard:allow-env-credential — deploy-level model choice, not a user credential
 const SPEAKING_STYLE = "warm and steady, with a little breath between phrases";
 
 async function apiKey(): Promise<string> {
   const stored = await resolveCredential(KEY_NAME, { userEmail: getRequestUserEmail() ?? "", orgId: getRequestOrgId() ?? null });
-  const key = stored ?? process.env[KEY_NAME];
+  const key = stored ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY; // guard:allow-env-credential — deploy-level fallback; per-user keys come from resolveCredential above
   if (!key) throw new Error("No Gemini key found. Add one in Settings to place calls.");
   return key;
 }
@@ -22,7 +22,11 @@ async function generate(model: string, body: object) {
     headers: { "content-type": "application/json", "x-goog-api-key": await apiKey() },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`Gemini ${model} failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 300);
+    console.error(`[threshold] Gemini ${model} failed (${res.status}): ${detail}`);
+    throw new Error(`Gemini ${model} failed (${res.status}).`);
+  }
   return res.json();
 }
 

@@ -5,7 +5,7 @@ import { orderSteps } from "../shared/engine/escalate.js";
 import { EVENT } from "../shared/engine/events.js";
 import { NEED_LABEL, NEEDS } from "../shared/engine/types.js";
 import { getDb, schema } from "../server/db/index.js";
-import { appendEvent } from "../server/lib/case.js";
+import { appendEvent, caseOwner } from "../server/lib/case.js";
 import { rankFor } from "../server/lib/call-loop.js";
 
 export default defineAction({
@@ -21,9 +21,10 @@ export default defineAction({
     const id = `case-${crypto.randomUUID()}`;
     const plan = orderSteps(needs);
 
-    await db.insert(schema.households).values({ id, children: childrenAges, location, language, createdAt: Date.now() });
-    await db.insert(schema.needs).values(plan.map((p) => ({ id: `need-${p.need}-${id}`, householdId: id, need: p.need, priority: p.priority })));
-    await db.insert(schema.steps).values(plan.map((p) => ({ id: `step-${p.need}-${id}`, householdId: id, need: p.need, status: "waiting" })));
+    const owner = caseOwner();
+    await db.insert(schema.households).values({ id, children: childrenAges, location, language, createdAt: Date.now(), ...owner });
+    await db.insert(schema.needs).values(plan.map((p) => ({ id: `need-${p.need}-${id}`, householdId: id, need: p.need, priority: p.priority, ...owner })));
+    await db.insert(schema.steps).values(plan.map((p) => ({ id: `step-${p.need}-${id}`, householdId: id, need: p.need, status: "waiting", ...owner })));
     const kids = childrenAges.length === 0 ? "" : ` for you and ${childrenAges.length} ${childrenAges.length === 1 ? "child" : "children"}`;
     await appendEvent(id, EVENT.CASE_OPENED, `Case opened in ${location}${kids}. Needs tonight: ${plan.map((p) => NEED_LABEL[p.need].toLowerCase()).join(", ")}.`);
 
