@@ -45,4 +45,9 @@ export const migrations: MigrationEntry[] = [
     name: "threshold-call-approval-link",
     sql: `ALTER TABLE calls ADD COLUMN IF NOT EXISTS approval_id TEXT;`,
   },
+  {
+    version: 5,
+    name: "threshold-call-provider-id",
+    sql: `ALTER TABLE calls ADD COLUMN IF NOT EXISTS provider_call_id TEXT;`,
+  },
 ];

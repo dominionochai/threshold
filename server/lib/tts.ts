@@ -17,7 +17,11 @@ export async function synthesizeWith(apiKey: string, text: string, style: string
       },
     }),
   });
-  if (!res.ok) throw new Error(`Gemini ${VOICE_MODEL} failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 200);
+    console.error(`[threshold] Gemini ${VOICE_MODEL} failed (${res.status}): ${detail}`);
+    throw new Error(`Gemini ${VOICE_MODEL} failed (${res.status}).`);
+  }
   const pcm = (await res.json()).candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
   if (!pcm) throw new Error("The voice model returned no audio.");
   return wavFromPcm(pcm);

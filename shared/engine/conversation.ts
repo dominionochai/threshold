@@ -5,13 +5,13 @@ import type { Household, Need, StepStatus, Turn } from "./types";
 export type { Turn };
 
 export const turnSchema = z.object({ who: z.enum(["agent", "shelter"]), text: z.string().max(1000) });
-export const lineSchema = z.object({ say: z.string().min(1), endCall: z.boolean() });
+export const lineSchema = z.object({ say: z.string().min(1).max(600), endCall: z.boolean() });
 
 export const outcomeSchema = z.object({
   result: z.enum(["confirmed", "declined", "callback", "unclear"]),
-  summary: z.string(),
-  instructions: z.array(z.string()),
-  spokeWith: z.string().nullable(),
+  summary: z.string().max(500),
+  instructions: z.array(z.string().max(300)).max(10),
+  spokeWith: z.string().max(120).nullable(),
 });
 export type Outcome = z.infer<typeof outcomeSchema>;
 

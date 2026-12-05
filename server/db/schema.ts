@@ -49,6 +49,8 @@ export const calls = pgTable("calls", {
   outcome: jsonb("outcome"),
   /** The parent's yes that placed this call. */
   approvalId: text("approval_id"),
+  /** The phone network's id for this call, when it was dialed for real. Null means the staff line drives it. */
+  providerCallId: text("provider_call_id"),
   startedAt: bigint("started_at", { mode: "number" }).notNull(),
 });
 

@@ -22,7 +22,11 @@ async function generate(model: string, body: object) {
     headers: { "content-type": "application/json", "x-goog-api-key": await apiKey() },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`Gemini ${model} failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 300);
+    console.error(`[threshold] Gemini ${model} failed (${res.status}): ${detail}`);
+    throw new Error(`Gemini ${model} failed (${res.status}).`);
+  }
   return res.json();
 }
 
